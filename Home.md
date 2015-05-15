@@ -47,7 +47,7 @@
 
   ```
   if ([[PPSdk forum] canCreateArticle:BOARD_ID]) {
-    UIIMage* image = ... //optional local image
+    UIImage* image = ... //optional local image
     NSString* title = @"hello"; //optional title of article
     [[PPSdk forum] createArticle:BOARD_ID withTitle:title withImage:image];
   } else {
