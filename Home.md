@@ -52,9 +52,9 @@
 
 ## Messenger API Usage
 
-####  App startup Connection
+#### App startup Connection
 
-In order to use Messenger API, the user has to connect your app with their Pal+ profile. There is a category named `UIViewController+PAL`, which provides basic integration lifecycle methods. Call `pal_connectWithOpenSelector()` method to ask for user's authorization.
+In order to use Messenger API, the user has to connect your app with their Pal+ profile. Call `[PALSdk messenger] connect:` method to ask for user's authorization.
 
 ```
 - (void) viewDidLoad {
@@ -66,22 +66,16 @@ In order to use Messenger API, the user has to connect your app with their Pal+ 
 }
 
 - (void) openPalPlus {
-  [self pal_connectWithOpenSelector:@selector(gotoSendMessageView)];
+  [[PALSdk messenger] connect:^(BOOL success) {
+    if (success) {
+       NSLog("Messenger API is ready");
+    }
+  }];
 }
 ```
 
-After the user accepts your app's request to connect Pal+, `pal_didSessionChangedWithOpenSelector:withCloseSelector:` will be called.
+After the user accepts your app's request to connect Pal+, the protocol `PALMessenger` can be used.
 
-```
-- (void) viewDidAppear:(BOOL) animated {
-  [super viewDidAppear:animated];
-  [self pal_didSessionChangedWithOpenSelector:@selector(handleConnected) withCloseSelector:nil];
-}
-
-- (void) handleConnected {
-  NSLog(@"user is connected to Pal+, [PALSdk messenger] is ready");
-}
-```
 
 #### Request profile
 
@@ -96,8 +90,6 @@ After the user accepts your app's request to connect Pal+, `pal_didSessionChange
     NSLog(@"user profile:%@", user);
   }];
 ```
-
-> `requestMe:` should be called after `pal_didSessionChangedWithOpenSelector:withCloseSelector:` is called
 
 #### Request friends
 
@@ -174,6 +166,22 @@ To receive the execute params passed from Pal+ to your app, the protocol `PALMes
 }
 ```
 
+#### Handle invalid connection 
+
+
+Connection with Pal+ is automatically refresh periodically in the background. However, if the user has not been using your app for a long time, the connection will be invalid and the method `PALMessengerDelegate.pal_messengerConnectionInvalidated:` will be called:
+
+```
+- (void) prepare {
+  [PALSdk messenger].delegate = self;  //self class implements PALMessengerDelegate
+}
+
+- (void) pal_messengerConnectionInvalidated:(id<PALMessenger>) messenger {
+  NSLog(@"messenger connection invalidated, You should redirect user to connect Pal+ again");
+}
+
+```
+
 
 ## Forum API Usage
 
@@ -209,5 +217,6 @@ To receive the execute params passed from Pal+ to your app, the protocol `PALMes
 * enter the directory `demo/Example`
 * run `pod install`
 * open example project workspace named `demo/Example/palplus-sdk-ios.xcworkspace` in XCode
+
 
 
