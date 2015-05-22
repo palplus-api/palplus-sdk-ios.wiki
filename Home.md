@@ -20,112 +20,117 @@
 
    * With full feature (including Forum & Messenger integration)
 
-      In your `UIApplicationDelegate`, initialize the PalPlus SDK with `[PPSdk setup:_YOUR_APP_KEY_]`. You have to go to Pal+ developer console to register for an **app key** for you app to use Messenger API. Please refer to [Register App Key](RegisterAppKey) for details.
+      In your `UIApplicationDelegate`, initialize the PalPlus SDK with `[PALSdk setup:_YOUR_APP_KEY_]`. You have to go to Pal+ developer console to register for an **app key** for you app to use Messenger API. Please refer to [Register App Key](RegisterAppKey) for details.
    ```
    - (BOOL)application:(UIApplication *)application 
                didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
        NSString* appKey = @"_YOUR_APP_KEY_";
-       [PPSdk setup:appKey];
+       [PALSdk setup:appKey];
        return YES;
    }
+
+   - (BOOL) application:(UIApplication*) application
+		 openURL:(NSURL*) url
+       sourceApplication:(NSString*) sourceApplication
+	      annotation:(id) annotation {
+      return [PALUtils handleOpenUrl:url sourceApplication:sourceApplication];
+   }
+
    ```
 
    * With Forum API only
 
-      In your UIApplicationDelegate, initialize the PalPlus SDK with `[PPSdk setup:nil]`
+      In your `UIApplicationDelegate`, initialize the PalPlus SDK with `[PALSdk setup:nil]`
 
 
 ## Messenger API Usage
 
 ####  App startup Connection
 
-In order to use Messenger API, the user has to connect your app with their Pal+ profile. You can extend your activities with `MessengerBaseActivity`, which provides basic integration lifecycle methods. Call `connect()` method to ask for user's authorization.
+In order to use Messenger API, the user has to connect your app with their Pal+ profile. There is a category named `UIViewController+PAL`, which provides basic integration lifecycle methods. Call `pal_connectWithOpenSelector()` method to ask for user's authorization.
 
 ```
-class SampleConnectionActivity extends MessengerBaseActivity {
-  protected void onBaseCreate(final Bundle savedInstanceState) {
-    findViewById(R.id.connectButton).setOnClickListener(new OnClickListener() {
-      @Override
-      public void onClick(final View v) {
-        connect();
-      }
-    });
-  }
+- (void) viewDidLoad {
+  [super viewDidLoad];
+
+  UIButton* connectButton = [PALUtils connectButton];
+  [connectButton addTarget:self action:@selector(openPalPlus) forControlEvents:UIControlEventTouchUpInside];
+  [self.view addSubview:connectButton];
+}
+
+- (void) openPalPlus {
+  [self pal_connectWithOpenSelector:@selector(gotoSendMessageView)];
 }
 ```
 
-After the user accepts your app's request to connect Pal+, `onSessionOpen()` will be called.
+After the user accepts your app's request to connect Pal+, `pal_didSessionChangedWithOpenSelector:withCloseSelector:` will be called.
 
 ```
-class SampleConnectionActivity extends MessengerBaseActivity {
+- (void) viewDidAppear:(BOOL) animated {
+  [super viewDidAppear:animated];
+  [self pal_didSessionChangedWithOpenSelector:@selector(handleConnected) withCloseSelector:nil];
+}
 
-  public void onSessionOpen() {
-     // will be called when user authorized your app 
-     // access to one's account and friends info using PalPlus.getMessenger()
-  }
-
-  public void onSessionClose() {
-     // will be called when user disconnected your app from Pal+
-     // your should redirect user back to the connect screen
-  }
-
+- (void) handleConnected {
+  NSLog(@"user is connected to Pal+, [PALSdk messenger] is ready");
 }
 ```
-
-If you are somehow unable to extend `MessengerBaseActivity`, you can implement your own using `MessengerActivityHelper`. Please refer to the source of `MessengerBaseActivity`. Sources can be downloaded at [Latest Release](https://github.com/palplus-api/palplus-sdk-android/releases) named palplus-android-sdk-x.y.z-sources.jar.
-
-We also provide a `MessengerConnectButton` with the look and feel of Pal+ for you to use in your app.
 
 #### Request profile
 
-`requestMe()` returns the nickname and icon of the connected user
+`requestMe:` returns the nickname and icon of the connected user
 
 ```
-  PalPlus.getMessenger().requestMe(new MessengerCallback<PpUser>() {
-      public void done(PpUser user, MessengerException e) {
-          myView.setText(user.getNickname());
-      }
-  });
+  [[PALSdk messenger] requestMe:^(PALUser* user, NSError* error) {
+    if (error) {
+      NSLog(@"requestMe fail:%@", error);
+      return;
+    }
+    NSLog(@"user profile:%@", user);
+  }];
 ```
 
-> `PalPlus.getMessenger().requestMe()` should be called after `onSessionOpen()` is called
-
+> `requestMe:` should be called after `pal_didSessionChangedWithOpenSelector:withCloseSelector:` is called
 
 #### Request friends
 
-`requestFriends()` returns a list of friends for the connected user with their nicknames and icons
+`requestFriends:pageSize:done:` returns a list of friends for the connected user with their nicknames and icons
 
 ```
- PalPlus.getMessenger()
-        .requestFriends(null, 50, new MessengerCallback<PpFriendsResult>() {
-      public void done(PpFriendsResult result, MessengerException e) {
-         //show result in UI
-         this.lastResult = result;
-      }
-  });
+  PALFriendsResult* current = nil;
+  [[PALSdk messenger]
+      requestFriends:current
+            pageSize:PALDefaultFriendListPageSize
+                done:^(PALFriendsResult* updatedFriendsResult, NSError* error) {
+                  if (error) {
+                    NSLog(@"requestFriends fail:%@", error);
+                    return;
+                  }
+                  NSLog(@"friend results updated success:%@", updatedFriendsResult);
+                }];
 ```
 
-To retrieve additional friends, you should pass the result from last request as the first argument of `requestFriends()`
+To retrieve additional friends, you should pass the result from last request as the first argument of 
+`requestFriends:pageSize:done:`, Returned `updatedFriendsResult` include previous and next paging of friends.
 
-```
- PalPlus.getMessenger()
-        .requestFriends(this.lastResult, 50, ...);
-```
 
 #### Send custom Message
 
-`sendMessage()` is used to send a custom message to the friends of the connected user. Below is a simple example to send the text "hello" to a specific user.
+`sendMessage:` is used to send a custom message to the friends of the connected user. Below is a simple example to send the text "hello" to a specific user.
 
 ```
-String friendUid = ppFriend.getUid();
-PpMessage message = new PpMessageBuilder()
-                        .setNotification("hello notice")
-                        .setText("hello")
-                        .build();
-PalPlus.getMessenger().sendMessage(friendUid, message,
-   new MessengerCallback<PpSendMessageResult>() {
-      // notify user of the result 
-   });
+NSString* friendUid = palFriend.uid;
+PALMessageBuilder* builder = [PALMessageBuilder builder];
+[builder text:@"hello"];
+[builder notification:@"hello notify"];
+PALMessage* message = [builder build];
+[[PALSdk messenger] sendMessage:messsage to:friendUid done:^(NSError* error) {
+    if (error) {
+      NSLog(@"sendMessage fail:%@", error);
+      return;
+    }
+    NSLog(@"sendMessage successfully");
+  }];
 ```
 
 #### Send custom Message with actions
@@ -137,50 +142,37 @@ The custom message is composed of 1 mandatory `notification` and 4 optional part
 1. action link: clickable link text, will bring user to your app if installed, Google Play otherwise
 1. action button: same as above, will show your app icon defined in Pal+ developer console
 
-![pp message](https://github.com/palplus-api/palplus-sdk-android/blob/master/wiki/ppmessage.png)
+![pp message](https://github.com/palplus-api/palplus-sdk-ios/blob/master/wiki/palmessage.png)
 
 Both action link and buttons support additional parameters, which will be passed back to your app when user clicks on them. 
 
 ```
 // a sample action pass `coin=100&user=john` back to app after user click on message. 
-
-PpMessageActionParams actionParams = 
-    new PpMessageActionParams().withExecuteParam("coin=100&user=john");
-
-PpMessage message = new PpMessageBuilder()
-                        .setNotification("hello notice")
-                        .setAppButton("Open daily gift", actionParams);
-                        .build();
-PalPlus.getMessenger().sendMessage(friendUid, message, callback)
+PALMessageActionParams* buttonAction = [[[PALMessageActionParams params]
+    executeParam:@"coin=100&user=john"]
+    marketParam:@"from=sdk"];
+[builder appButton:@"daily gift" action:buttonAction];
+[[PALSdk messenger] sendMessage:[builder build] to:friendUid done:^(NSError* error) {...}];
 ```
 
-In order for users to open your app after clicking on the message button, you have to define a component in `AndroidManifest.xml` to receive an `Intent` triggered by Pal+
+In order for users to open your app after clicking on the message button, you have to define a URL scheme in `info.plist` to receive an URL triggered by Pal+
+
+ * add a scheme `palplus-sdk-__YOUR_APP_KEY__` as URL types -> Item 0 -> URL Schemes -> Item 0 
+ * configuration sample:
+
+![sdk url scheme](https://github.com/palplus-api/palplus-sdk-ios/blob/master/wiki/sdk_url_scheme.png)
+
+To receive the execute params passed from Pal+ to your app, the protocol `PALMessengerDelegate` must be implemented and set to `[PALSdk messenger].delegate`, `pal_messenger:didOpenWithExecuteParams:` will be called.
 
 ```
-<activity android:name=".SampleActivity">
-   <intent-filter>
-      <action android:name="android.intent.action.VIEW"/>
-      <category android:name="android.intent.category.DEFAULT"/>
-      <category android:name="android.intent.category.BROWSABLE"/>
+- (void) prepare {
+  [PALSdk messenger].delegate = self;  //self class implements PALMessengerDelegate
+}
 
-      <!-- android:scheme is ('palplus-sdk-' + _YOUR_APP_KEY_) -->
-      <data android:host="open"
-            android:scheme="palplus-sdk-494c81669a4d3cccb906"/>
-   </intent-filter>
-</activity>
+- (void) pal_messenger:(PALMessenger*) messenger didOpenWithExecuteParams:(NSString*) params {
+  NSLog(@"receive params: %@", params);
+}
 ```
-
-> Note that `android:host` is always `open`, `android:scheme` is composed with your app key in Pal+ developer console
-
-#### Common Messenger API integration error
- 
- * error: `invalid app signature`
-
-   Please check if you filled in the correct application signature in Pal+ developer console as in [Register App Key](RegisterAppKey)
-
- * error: `invalid app key`
-
-   Please check if you use correct **app key** when initializing PalPlus with `PalPlus.init()`
 
 
 ## Forum API Usage
@@ -192,8 +184,8 @@ In order for users to open your app after clicking on the message button, you ha
   * Open board
 
   ```
-  if ([[PPSdk forum] canOpenBoard:BOARD_ID]) {
-    [[PPSdk forum] openBoard:BOARD_ID];
+  if ([[PALSdk forum] canOpenBoard:BOARD_ID]) {
+    [[PALSdk forum] openBoard:BOARD_ID];
   } else {
     NSLog(@"please install pal+ first");
   }
@@ -202,10 +194,10 @@ In order for users to open your app after clicking on the message button, you ha
   * Post article
 
   ```
-  if ([[PPSdk forum] canCreateArticle:BOARD_ID]) {
+  if ([[PALSdk forum] canCreateArticle:BOARD_ID]) {
     UIImage* image = ... //optional local image
     NSString* title = @"hello"; //optional title of article
-    [[PPSdk forum] createArticle:BOARD_ID withTitle:title withImage:image];
+    [[PALSdk forum] createArticle:BOARD_ID withTitle:title withImage:image];
   } else {
     NSLog(@"please install pal+ first");
   }
@@ -217,3 +209,4 @@ In order for users to open your app after clicking on the message button, you ha
 * enter the directory `demo/Example`
 * run `pod install`
 * open example project workspace named `demo/Example/palplus-sdk-ios.xcworkspace` in XCode
+
