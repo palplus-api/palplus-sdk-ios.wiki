@@ -38,9 +38,16 @@
 
    ```
 
+    In order for users to open your app after clicking on the message button, you have to define a URL scheme in `info.plist` to receive an URL triggered by Pal+
+
+     * add a scheme `palplus-sdk-__YOUR_APP_KEY__` as URL types -> Item 0 -> URL Schemes -> Item 0 
+     * configuration sample:
+
+    ![sdk url scheme](https://github.com/palplus-api/palplus-sdk-ios/blob/master/wiki/sdk_url_scheme.png)
+
    * With Forum API only
 
-      In your `UIApplicationDelegate`, initialize the PalPlus SDK with `[PALSdk setup:nil]`
+      In your `UIApplicationDelegate`, initialize the PalPlus SDK with `[PALSdk setup:nil]`, no need to define URL scheme in `info.plist`
 
 
 ## Messenger API Usage
@@ -155,13 +162,6 @@ PALMessageActionParams* buttonAction = [[[PALMessageActionParams params]
 [[PALSdk messenger] sendMessage:[builder build] to:friendUid done:^(NSError* error) {...}];
 ```
 
-In order for users to open your app after clicking on the message button, you have to define a URL scheme in `info.plist` to receive an URL triggered by Pal+
-
- * add a scheme `palplus-sdk-__YOUR_APP_KEY__` as URL types -> Item 0 -> URL Schemes -> Item 0 
- * configuration sample:
-
-![sdk url scheme](https://github.com/palplus-api/palplus-sdk-ios/blob/master/wiki/sdk_url_scheme.png)
-
 To receive the execute params passed from Pal+ to your app, the protocol `PALMessengerDelegate` must be implemented and set to `[PALSdk messenger].delegate`, `pal_messenger:didOpenWithExecuteParams:` will be called.
 
 ```
@@ -209,4 +209,5 @@ To receive the execute params passed from Pal+ to your app, the protocol `PALMes
 * enter the directory `demo/Example`
 * run `pod install`
 * open example project workspace named `demo/Example/palplus-sdk-ios.xcworkspace` in XCode
+
 
