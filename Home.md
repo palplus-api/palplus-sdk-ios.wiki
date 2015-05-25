@@ -33,7 +33,7 @@
 		 openURL:(NSURL*) url
        sourceApplication:(NSString*) sourceApplication
 	      annotation:(id) annotation {
-      return [PALUtils handleOpenUrl:url sourceApplication:sourceApplication];
+      return [PALSdk handleOpenUrl:url sourceApplication:sourceApplication];
    }
 
    ```
@@ -60,7 +60,7 @@ In order to use Messenger API, the user has to connect your app with their Pal+ 
 - (void) viewDidLoad {
   [super viewDidLoad];
 
-  UIButton* connectButton = [PALUtils connectButton];
+  UIButton* connectButton = [[PALSdk messenger] connectButton];
   [connectButton addTarget:self action:@selector(openPalPlus) forControlEvents:UIControlEventTouchUpInside];
   [self.view addSubview:connectButton];
 }
